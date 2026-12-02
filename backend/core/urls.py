@@ -1,0 +1,41 @@
+from django.urls import path
+
+from .views import (
+    AdminAccountsView, AdminForumPostsView, AdminMetricsExportView, AdminMetricsView,
+    AdminOverviewView, AdminReservationsView, CurrentUserView,
+    ForumPostListCreateView, ForumReportView, LoginView, LogoutView,
+    MoodHistoryView, MoodInstrumentView, ModerationQueueView,
+    RegisterView, ReservationActionView, ReservationListCreateView,
+    SlotListCreateView, StaffReservationView, StaffSlotView, csrf_cookie,
+    health, resend_verification, verify_email,
+)
+
+urlpatterns = [
+    path("health/", health, name="health"),
+    path("auth/csrf/", csrf_cookie, name="csrf"),
+    path("auth/register/", RegisterView.as_view(), name="register"),
+    path("auth/login/", LoginView.as_view(), name="login"),
+    path("auth/logout/", LogoutView.as_view(), name="logout"),
+    path("auth/me/", CurrentUserView.as_view(), name="me"),
+    path("auth/resend-verification/", resend_verification, name="resend-verification"),
+    path("auth/verify/<str:uidb64>/<str:token>/", verify_email, name="verify-email"),
+    path("mood/instrument/", MoodInstrumentView.as_view(), name="mood-instrument"),
+    path("mood/history/", MoodHistoryView.as_view(), name="mood-history"),
+    path("slots/", SlotListCreateView.as_view(), name="slots"),
+    path("slots/staff/", StaffSlotView.as_view(), name="staff-slots"),
+    path("slots/staff/<uuid:slot_id>/", StaffSlotView.as_view(), name="staff-slot-action"),
+    path("reservations/", ReservationListCreateView.as_view(), name="reservations"),
+    path("reservations/<uuid:reservation_id>/action/", ReservationActionView.as_view(), name="reservation-action"),
+    path("staff/reservations/", StaffReservationView.as_view(), name="staff-reservations"),
+    path("staff/reservations/<uuid:reservation_id>/", StaffReservationView.as_view(), name="staff-reservation-action"),
+    path("forum/posts/", ForumPostListCreateView.as_view(), name="forum-posts"),
+    path("forum/posts/<uuid:post_id>/report/", ForumReportView.as_view(), name="forum-report"),
+    path("admin/metrics/", AdminMetricsView.as_view(), name="admin-metrics"),
+    path("admin/metrics/export.csv", AdminMetricsExportView.as_view(), name="admin-metrics-export"),
+    path("admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
+    path("admin/accounts/", AdminAccountsView.as_view(), name="admin-accounts"),
+    path("admin/posts/", AdminForumPostsView.as_view(), name="admin-posts"),
+    path("admin/reservations/", AdminReservationsView.as_view(), name="admin-reservations"),
+    path("admin/moderation/", ModerationQueueView.as_view(), name="moderation-queue"),
+    path("admin/moderation/<uuid:post_id>/", ModerationQueueView.as_view(), name="moderation-action"),
+]
