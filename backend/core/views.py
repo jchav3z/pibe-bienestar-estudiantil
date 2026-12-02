@@ -89,6 +89,7 @@ def csrf_cookie(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@throttle_classes([])
 def health(request):
     return Response({"status": "ok", "service": "pibe-api", "interactive": True})
 
