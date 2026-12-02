@@ -109,11 +109,12 @@ class ForumPostSerializer(serializers.ModelSerializer):
     alias = serializers.CharField(source="profile.public_alias", read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
     replies_count = serializers.IntegerField(default=0, read_only=True)
+    parent_title = serializers.CharField(source="parent.title", read_only=True, allow_null=True)
 
     class Meta:
         model = ForumPost
-        fields = ["id", "alias", "title", "content", "category", "created_at", "replies_count"]
-        read_only_fields = ["id", "alias", "created_at", "replies_count"]
+        fields = ["id", "alias", "title", "content", "category", "created_at", "replies_count", "parent_title"]
+        read_only_fields = ["id", "alias", "created_at", "replies_count", "parent_title"]
 
     def validate_title(self, value):
         if len(value.strip()) < 8:
@@ -125,6 +126,25 @@ class ForumPostSerializer(serializers.ModelSerializer):
         if len(value) < 20:
             raise serializers.ValidationError("Escribe un mensaje de al menos 20 caracteres.")
         return value
+
+
+class ForumReplyCreateSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=1000, trim_whitespace=True)
+
+    def validate_content(self, value):
+        value = value.strip()
+        if len(value) < 8:
+            raise serializers.ValidationError("Escribe una respuesta de al menos 8 caracteres.")
+        return value
+
+
+class ForumReplySerializer(serializers.ModelSerializer):
+    alias = serializers.CharField(source="profile.public_alias", read_only=True)
+
+    class Meta:
+        model = ForumPost
+        fields = ["id", "alias", "content", "created_at"]
+        read_only_fields = fields
 
 
 class MoodInstrumentSerializer(serializers.ModelSerializer):

@@ -5,7 +5,7 @@ from .views import (
     AdminOverviewView, AdminReservationsView, CurrentUserView,
     ForumPostListCreateView, ForumReportView, LoginView, LogoutView,
     MoodHistoryView, MoodInstrumentView, ModerationQueueView,
-    RegisterView, ReservationActionView, ReservationListCreateView,
+    ForumReplyListCreateView, RegisterView, ReservationActionView, ReservationListCreateView,
     SlotListCreateView, StaffReservationView, StaffSlotView, csrf_cookie,
     health, resend_verification, verify_email,
 )
@@ -29,6 +29,7 @@ urlpatterns = [
     path("staff/reservations/", StaffReservationView.as_view(), name="staff-reservations"),
     path("staff/reservations/<uuid:reservation_id>/", StaffReservationView.as_view(), name="staff-reservation-action"),
     path("forum/posts/", ForumPostListCreateView.as_view(), name="forum-posts"),
+    path("forum/posts/<uuid:post_id>/replies/", ForumReplyListCreateView.as_view(), name="forum-replies"),
     path("forum/posts/<uuid:post_id>/report/", ForumReportView.as_view(), name="forum-report"),
     path("admin/metrics/", AdminMetricsView.as_view(), name="admin-metrics"),
     path("admin/metrics/export.csv", AdminMetricsExportView.as_view(), name="admin-metrics-export"),

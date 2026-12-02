@@ -217,6 +217,22 @@
 .forum-post:nth-child(3n+1){background:#f9f7f7}.forum-post:nth-child(3n+2){background:#fcf9ef}.forum-post:nth-child(3n){background:#f5f3f2}
 .post-report{background:none;border:0;color:#74877d;font-size:8px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .post-report:hover{color:#7c4c41}
+.thread-toggle{display:flex;align-items:center;gap:7px;margin-top:13px;padding:9px 0 2px;color:#7c4c41;font-size:10px;font-weight:650}
+.thread-toggle:hover{color:var(--brand-red-dark)}
+.thread-replies{display:grid;gap:13px;margin-top:13px;padding:14px 12px 2px;border-top:1px solid rgba(92,120,107,.18)}
+.thread-reply{padding-left:12px;border-left:2px solid #e9d7d8}
+.thread-reply p{margin:0;color:#4c5853;font-size:10px;line-height:1.65}
+.thread-reply-meta{display:flex;align-items:center;gap:7px;margin-top:7px;color:#7a8882;font-size:8px}
+.thread-reply-meta strong{color:#685253;font-weight:650}
+.reply-form{display:grid;gap:8px;padding-top:12px;border-top:1px solid rgba(92,120,107,.14)}
+.reply-form label{display:grid;gap:5px;color:#58645f;font-size:9px;font-weight:650}
+.reply-form textarea{min-height:78px;resize:vertical;padding:9px 10px;border:1px solid #ded8d6;border-radius:3px;background:#fffefa;color:var(--ink);font:inherit;font-size:10px;line-height:1.55}
+.reply-form textarea:focus-visible{outline:2px solid var(--brand-red);outline-offset:2px}
+.reply-form-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#76847d;font-size:8px}
+.reply-form-footer .button{min-height:32px;padding-inline:11px;font-size:9px}
+.reply-login-note{margin:0;color:#74817b;font-size:9px}
+.reply-login-note button{color:#7c4c41;text-decoration:underline;text-underline-offset:2px}
+.reply-empty{margin:0;color:#78847e;font-size:9px}
 .community-guidelines{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;border-top:1px solid var(--line);margin-top:35px;padding:25px 8px 0}
 .community-guidelines h2{font-family:var(--serif);font-size:24px;line-height:1.25;font-weight:400;margin:0;max-width:390px}
 .community-guidelines p{font-size:10px;line-height:1.7;color:#687a75;margin:0}
@@ -397,6 +413,7 @@
   .forum-controls{align-items:flex-start;flex-direction:column}
   .forum-feed{grid-template-columns:1fr}
   .forum-post{min-height:195px}
+  .reply-form-footer{align-items:flex-start;flex-direction:column}
   .community-guidelines{grid-template-columns:1fr;gap:10px;margin-top:25px}
   .metrics-grid{grid-template-columns:1fr 1fr;gap:8px}
   .metric-card{padding:11px 9px;grid-template-columns:29px 1fr;column-gap:7px}

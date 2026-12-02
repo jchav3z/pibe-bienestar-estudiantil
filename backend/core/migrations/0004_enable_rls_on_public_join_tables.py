@@ -1,24 +1,39 @@
 from django.db import migrations
 
 
+TABLES = [
+    "auth_group_permissions",
+    "core_user_groups",
+    "core_user_user_permissions",
+    "django_migrations",
+]
+
+
+def set_row_level_security(schema_editor, enabled):
+    connection = schema_editor.connection
+    if connection.vendor != "postgresql":
+        return
+
+    action = "ENABLE" if enabled else "DISABLE"
+    with connection.cursor() as cursor:
+        for name in TABLES:
+            table = connection.ops.quote_name(name)
+            cursor.execute(f"ALTER TABLE {table} {action} ROW LEVEL SECURITY")
+
+
+def enable_rls(apps, schema_editor):
+    set_row_level_security(schema_editor, True)
+
+
+def disable_rls(apps, schema_editor):
+    set_row_level_security(schema_editor, False)
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0003_email_user_manager"),
     ]
 
     operations = [
-        migrations.RunSQL(
-            sql=[
-                'ALTER TABLE "auth_group_permissions" ENABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "core_user_groups" ENABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "core_user_user_permissions" ENABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "django_migrations" ENABLE ROW LEVEL SECURITY',
-            ],
-            reverse_sql=[
-                'ALTER TABLE "django_migrations" DISABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "core_user_user_permissions" DISABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "core_user_groups" DISABLE ROW LEVEL SECURITY',
-                'ALTER TABLE "auth_group_permissions" DISABLE ROW LEVEL SECURITY',
-            ],
-        ),
+        migrations.RunPython(enable_rls, disable_rls),
     ]

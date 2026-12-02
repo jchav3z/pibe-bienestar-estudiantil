@@ -32,8 +32,8 @@ from .models import (
 )
 from .permissions import IsDaeAdmin, IsOrientationStaff, IsStudent
 from .serializers import (
-    AccountNameSerializer, ForumPostSerializer, LoginSerializer, MoodInstrumentSerializer,
-    MoodSubmissionSerializer, RegisterSerializer, ReservationSerializer,
+    AccountNameSerializer, ForumPostSerializer, ForumReplyCreateSerializer, ForumReplySerializer,
+    LoginSerializer, MoodInstrumentSerializer, MoodSubmissionSerializer, RegisterSerializer, ReservationSerializer,
     SlotSerializer, public_user, validate_slot_for_creation,
 )
 
@@ -379,7 +379,15 @@ class ForumPostListCreateView(APIView):
         return [AllowAny()] if self.request.method == "GET" else [IsAuthenticated(), IsStudent()]
 
     def get(self, request):
-        posts = ForumPost.objects.filter(moderation_state=ForumPost.ModerationState.VISIBLE).select_related("profile")
+        posts = ForumPost.objects.filter(
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+            parent__isnull=True,
+        ).select_related("profile").annotate(
+            replies_count=Count(
+                "replies",
+                filter=Q(replies__moderation_state=ForumPost.ModerationState.VISIBLE),
+            )
+        )
         category = request.query_params.get("category")
         if category and category != "Todas":
             posts = posts.filter(category=category)
@@ -394,6 +402,46 @@ class ForumPostListCreateView(APIView):
         profile = ensure_profile(request.user)
         post = serializer.save(profile=profile, moderation_state=ForumPost.ModerationState.PENDING)
         return Response({"id": str(post.id), "detail": "La publicación quedó pendiente de moderación."}, status=status.HTTP_201_CREATED)
+
+
+class ForumReplyListCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated(), IsStudent()]
+
+    def get_parent(self, post_id):
+        return get_object_or_404(
+            ForumPost.objects.filter(
+                parent__isnull=True,
+                moderation_state=ForumPost.ModerationState.VISIBLE,
+            ),
+            id=post_id,
+        )
+
+    def get(self, request, post_id):
+        post = self.get_parent(post_id)
+        replies = post.replies.filter(
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        ).select_related("profile").order_by("created_at")[:50]
+        return Response(ForumReplySerializer(replies, many=True).data)
+
+    def post(self, request, post_id):
+        post = self.get_parent(post_id)
+        serializer = ForumReplyCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reply = ForumPost.objects.create(
+            profile=ensure_profile(request.user),
+            parent=post,
+            title="Respuesta",
+            content=serializer.validated_data["content"],
+            category=post.category,
+            moderation_state=ForumPost.ModerationState.PENDING,
+        )
+        return Response(
+            {"id": str(reply.id), "detail": "La respuesta quedó pendiente de moderación."},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class ForumReportView(APIView):
@@ -427,8 +475,22 @@ class AdminMetricsView(APIView):
             "active_accounts": UserModel.objects.filter(is_active=True).count(),
             "reservations_created": Reservation.objects.filter(created_at__gte=month_start).count(),
             "reservations_confirmed": Reservation.objects.filter(state=Reservation.State.CONFIRMED, created_at__gte=month_start).count(),
-            "forum_posts_pending": ForumPost.objects.filter(moderation_state__in=[ForumPost.ModerationState.PENDING, ForumPost.ModerationState.REPORTED]).count(),
-            "forum_posts_visible": ForumPost.objects.filter(moderation_state=ForumPost.ModerationState.VISIBLE).count(),
+            "forum_posts_pending": ForumPost.objects.filter(
+                parent__isnull=True,
+                moderation_state__in=[ForumPost.ModerationState.PENDING, ForumPost.ModerationState.REPORTED],
+            ).count(),
+            "forum_posts_visible": ForumPost.objects.filter(
+                parent__isnull=True,
+                moderation_state=ForumPost.ModerationState.VISIBLE,
+            ).count(),
+            "forum_replies_pending": ForumPost.objects.filter(
+                parent__isnull=False,
+                moderation_state__in=[ForumPost.ModerationState.PENDING, ForumPost.ModerationState.REPORTED],
+            ).count(),
+            "forum_replies_visible": ForumPost.objects.filter(
+                parent__isnull=False,
+                moderation_state=ForumPost.ModerationState.VISIBLE,
+            ).count(),
             "aggregate_events": list(UsageEvent.objects.filter(created_at__gte=month_start).values("kind").annotate(total=Count("id")).order_by("kind")),
             "mood_result_count": MoodResult.objects.filter(submitted_at__gte=month_start).count(),
             "note": "Indicadores agregados del mes. No se muestran respuestas ni resultados individuales.",
@@ -443,7 +505,7 @@ class AdminMetricsExportView(APIView):
         output = StringIO()
         writer = csv.writer(output)
         writer.writerow(["Indicador", "Valor"])
-        for key in ["active_accounts", "reservations_created", "reservations_confirmed", "forum_posts_pending", "forum_posts_visible", "mood_result_count"]:
+        for key in ["active_accounts", "reservations_created", "reservations_confirmed", "forum_posts_pending", "forum_posts_visible", "forum_replies_pending", "forum_replies_visible", "mood_result_count"]:
             writer.writerow([key, metrics[key]])
         for event in metrics["aggregate_events"]:
             writer.writerow([f"event_{event['kind']}", event["total"]])
@@ -457,7 +519,7 @@ class AdminOverviewView(APIView):
 
     def get(self, request):
         now = timezone.now()
-        accounts = UserModel.objects.all()
+        accounts = UserModel.objects.filter(is_demo=False)
         return Response({
             "accounts": {
                 "total": accounts.count(),
@@ -476,9 +538,14 @@ class AdminOverviewView(APIView):
                 ),
             },
             "forum": {
-                "total": ForumPost.objects.count(),
+                "total": ForumPost.objects.filter(parent__isnull=True).count(),
+                "replies_total": ForumPost.objects.filter(parent__isnull=False).count(),
                 "by_state": [
-                    {"state": state, "label": label, "total": ForumPost.objects.filter(moderation_state=state).count()}
+                    {"state": state, "label": label, "total": ForumPost.objects.filter(parent__isnull=True, moderation_state=state).count()}
+                    for state, label in ForumPost.ModerationState.choices
+                ],
+                "replies_by_state": [
+                    {"state": state, "label": label, "total": ForumPost.objects.filter(parent__isnull=False, moderation_state=state).count()}
                     for state, label in ForumPost.ModerationState.choices
                 ],
             },
@@ -503,7 +570,7 @@ class AdminAccountsView(APIView):
     page_size = 50
 
     def get(self, request):
-        accounts = UserModel.objects.all()
+        accounts = UserModel.objects.filter(is_demo=False)
         state = request.query_params.get("state", "all")
         if state == "active":
             accounts = accounts.filter(is_active=True)
@@ -550,7 +617,7 @@ class AdminForumPostsView(APIView):
         if state != "all" and state not in states:
             return Response({"state": ["Selecciona un estado de publicación válido."]}, status=status.HTTP_400_BAD_REQUEST)
 
-        posts = ForumPost.objects.select_related("profile").annotate(report_count=Count("reports"))
+        posts = ForumPost.objects.select_related("profile", "parent").annotate(report_count=Count("reports"))
         if state != "all":
             posts = posts.filter(moderation_state=state)
         query = request.query_params.get("q", "").strip()[:100]
@@ -574,6 +641,8 @@ class AdminForumPostsView(APIView):
                 "moderation_state": post.moderation_state,
                 "created_at": post.created_at,
                 "report_count": post.report_count,
+                "alias": post.profile.public_alias,
+                "parent_title": post.parent.title if post.parent_id else None,
             } for post in rows],
         })
 

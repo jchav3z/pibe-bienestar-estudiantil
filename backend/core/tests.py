@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import AppointmentSlot, MoodResult, Reservation, User
+from .models import AnonymousProfile, AppointmentSlot, ForumPost, MoodResult, Reservation, User
 
 
 @override_settings(
@@ -126,3 +126,62 @@ class AppointmentAndWellbeingApiTests(TestCase):
         self.assertFalse(response.data["enabled"])
         self.assertEqual(submission.status_code, 409)
         self.assertEqual(MoodResult.objects.count(), 0)
+
+    def test_public_forum_returns_only_visible_replies_under_their_thread(self):
+        author_profile = AnonymousProfile.objects.create(user=self.student, public_alias="RitmoClaro")
+        reply_profile = AnonymousProfile.objects.create(user=self.other_student, public_alias="PausaNorte")
+        thread = ForumPost.objects.create(
+            profile=author_profile,
+            title="¿Cómo organizan las entregas?",
+            content="Esta semana coinciden varias tareas y quiero ordenar por dónde empezar.",
+            category="Organización",
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        )
+        visible_reply = ForumPost.objects.create(
+            profile=reply_profile,
+            parent=thread,
+            title="Respuesta",
+            content="A mí me ayuda dividir cada trabajo en pasos pequeños.",
+            category=thread.category,
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        )
+        ForumPost.objects.create(
+            profile=reply_profile,
+            parent=thread,
+            title="Respuesta",
+            content="Esta respuesta todavía está en revisión por el equipo.",
+            category=thread.category,
+            moderation_state=ForumPost.ModerationState.PENDING,
+        )
+
+        feed = self.client.get("/api/forum/posts/")
+        replies = self.client.get(f"/api/forum/posts/{thread.id}/replies/")
+
+        self.assertEqual(feed.status_code, 200)
+        self.assertEqual(replies.status_code, 200)
+        row = next(item for item in feed.data if item["id"] == str(thread.id))
+        self.assertEqual(row["replies_count"], 1)
+        self.assertEqual([item["id"] for item in replies.data], [str(visible_reply.id)])
+        self.assertEqual(replies.data[0]["alias"], "PausaNorte")
+
+    def test_student_reply_is_saved_pending_moderation(self):
+        profile = AnonymousProfile.objects.create(user=self.student, public_alias="RitmoClaro")
+        thread = ForumPost.objects.create(
+            profile=profile,
+            title="¿Qué espacios tranquilos recomiendan?",
+            content="Tengo un bloque entre clases y busco un lugar donde leer con calma.",
+            category="Vida de campus",
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        )
+        self.client.force_authenticate(user=self.other_student)
+
+        response = self.client.post(
+            f"/api/forum/posts/{thread.id}/replies/",
+            {"content": "La biblioteca me sirve para concentrarme un rato."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        reply = ForumPost.objects.get(id=response.data["id"])
+        self.assertEqual(reply.parent_id, thread.id)
+        self.assertEqual(reply.moderation_state, ForumPost.ModerationState.PENDING)

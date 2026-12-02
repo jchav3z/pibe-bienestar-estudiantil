@@ -42,6 +42,7 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
     email_verified = models.BooleanField(default=False)
+    is_demo = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     USERNAME_FIELD = "email"
@@ -147,6 +148,7 @@ class ForumPost(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     profile = models.ForeignKey(AnonymousProfile, on_delete=models.PROTECT, related_name="forum_posts")
+    parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True, related_name="replies")
     title = models.CharField(max_length=140)
     content = models.TextField(max_length=1600)
     category = models.CharField(max_length=40, default="Acompañamiento")
