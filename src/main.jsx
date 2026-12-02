@@ -135,9 +135,36 @@ function LoginPage({ onLogin, notice }) {
 
 function Resources() {
   const [filter,setFilter]=React.useState('Todas');
-  const rows=[['Acompañamiento','Orientación psicoacadémica','Conoce las opciones de acompañamiento y los pasos para pedir orientación.','heart'],['Vida académica','Organización y estudio','Ideas para ordenar evaluaciones, tareas y coordinación de trabajos grupales.','book'],['Espacios','Estudio y descanso','Información sobre espacios de estudio y descanso que la institución habilite.','leaf'],['Programas','Servicios estudiantiles','Un punto de entrada para conocer programas de apoyo y sus canales de contacto.','pin']];
-  const visible=rows.filter(([tag])=>filter==='Todas'||tag===filter);
-  return <main className="page-shell content-width"><PageHeader title="Recursos para acompañarte" description="Encuentra información sobre apoyos para tu vida académica y personal." status="Directorio institucional"/><Alert tone="warning"><strong>Contenido pendiente de validación.</strong> La unidad responsable debe confirmar nombres, horarios, ubicaciones y contactos antes de publicar el directorio.</Alert><div className="resource-toolbar"><div className="filter-tabs" role="group" aria-label="Filtrar recursos">{['Todas',...rows.map(x=>x[0])].map(x=><button key={x} className={filter===x?'filter-tab selected':'filter-tab'} onClick={()=>setFilter(x)} aria-pressed={filter===x}>{x}</button>)}</div><span className="result-count">{visible.length} categorías</span></div><div className="directory-list">{visible.map(([tag,title,text,icon],i)=><article className="directory-item" key={title}><span className={`directory-icon d-icon-${i}`}><Icon name={icon}/></span><div className="directory-content"><span className="directory-label">{tag}</span><h2>{title}</h2><p>{text}</p><div className="directory-detail"><span className="detail-bullet"/>Los datos de contacto se incorporarán después de validarlos con la institución.</div></div><span className="illustrative-chip">Por validar</span></article>)}</div><SupportStrip/></main>;
+  const rows=[
+    {category:'Bienestar',title:'Programa de Bienestar Estudiantil',description:'Revisa contenidos de salud mental y autocuidado, vida saludable, prevención del consumo, actividades, convenios y canales de apoyo.',icon:'heart',href:'https://portal.inacap.cl/estudiantes/programa-de-bienestar-estudiantil'},
+    {category:'Apoyo académico',title:'Biblioteca y recursos de aprendizaje',description:'Consulta libros, ebooks, bases de datos, revistas y apoyos para investigar, citar fuentes y organizar tus trabajos.',icon:'book',href:'https://portal.inacap.cl/es/biblioteca'},
+    {category:'Tutorías',title:'Tutorías y apoyo al aprendizaje',description:'Conoce las tutorías de integración a la educación superior y las derivaciones a ayudantías y talleres de apoyo académico de cada sede.',icon:'chat',href:'https://portal.inacap.cl/sistema-de-admision'},
+    {category:'Financiamiento',title:'Becas y beneficios estudiantiles',description:'Explora becas internas y beneficios estatales como Gratuidad, FUAS, CAE y TNE, junto con sus requisitos y pasos de postulación.',icon:'spark',href:'https://portal.inacap.cl/financiamiento-estudiantil'},
+    {category:'Inclusión',title:'Diversidad, inclusión y convivencia',description:'Consulta las orientaciones institucionales y conoce a qué equipo de tu sede acudir para solicitar apoyo o una derivación.',icon:'shield',href:'https://portal.inacap.cl/diversidad-genero-inclusion-y-convivencia'},
+  ];
+  const filters=['Todas',...new Set(rows.map(item=>item.category))];
+  const visible=rows.filter(item=>filter==='Todas'||item.category===filter);
+  return <main className="page-shell content-width">
+    <PageHeader title="Recursos para acompañarte" description="Encuentra rutas oficiales de INACAP para el bienestar, el estudio, la inclusión y los beneficios estudiantiles." status="Enlaces oficiales INACAP"/>
+    <div className="resource-toolbar">
+      <div className="filter-tabs" role="group" aria-label="Filtrar recursos">
+        {filters.map(item=><button key={item} type="button" className={filter===item?'filter-tab selected':'filter-tab'} onClick={()=>setFilter(item)} aria-pressed={filter===item}>{item}</button>)}
+      </div>
+      <span className="result-count">{visible.length} {visible.length===1?'recurso':'recursos'}</span>
+    </div>
+    <div className="directory-list">
+      {visible.map((item,index)=><article className="directory-item" key={item.title}>
+        <span className={`directory-icon d-icon-${index}`}><Icon name={item.icon}/></span>
+        <div className="directory-content">
+          <span className="directory-label">{item.category}</span>
+          <h2>{item.title}</h2>
+          <p>{item.description}</p>
+          <a className="directory-link" href={item.href} target="_blank" rel="noreferrer">Abrir recurso en INACAP <Icon name="arrow" size={15}/></a>
+        </div>
+      </article>)}
+    </div>
+    <SupportStrip/>
+  </main>;
 }
 
 function Appointments({ user }) {
