@@ -185,3 +185,25 @@ class AppointmentAndWellbeingApiTests(TestCase):
         reply = ForumPost.objects.get(id=response.data["id"])
         self.assertEqual(reply.parent_id, thread.id)
         self.assertEqual(reply.moderation_state, ForumPost.ModerationState.PENDING)
+
+
+class DemoForumSeedTests(TestCase):
+    def test_demo_threads_have_visible_replies_and_non_login_accounts(self):
+        demo_users = User.objects.filter(is_demo=True)
+        threads = ForumPost.objects.filter(
+            profile__user__is_demo=True,
+            parent__isnull=True,
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        )
+        replies = ForumPost.objects.filter(
+            profile__user__is_demo=True,
+            parent__isnull=False,
+            moderation_state=ForumPost.ModerationState.VISIBLE,
+        )
+
+        self.assertEqual(demo_users.count(), 5)
+        self.assertFalse(demo_users.filter(is_active=True).exists())
+        self.assertTrue(all(not user.has_usable_password() for user in demo_users))
+        self.assertEqual(threads.count(), 3)
+        self.assertEqual(replies.count(), 6)
+        self.assertTrue(all(thread.replies.filter(moderation_state=ForumPost.ModerationState.VISIBLE).count() == 2 for thread in threads))
