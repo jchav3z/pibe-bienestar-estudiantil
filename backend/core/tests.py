@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import AnonymousProfile, AppointmentSlot, ForumPost, MoodResult, Reservation, User
+from .models import AnonymousProfile, AppointmentSlot, ForumPost, ModerationEvent, MoodResult, Reservation, User
 
 
 @override_settings(
@@ -189,21 +189,73 @@ class AppointmentAndWellbeingApiTests(TestCase):
 
 class DemoForumSeedTests(TestCase):
     def test_demo_threads_have_visible_replies_and_non_login_accounts(self):
-        demo_users = User.objects.filter(is_demo=True)
+        forum_users = User.objects.filter(email__startswith="demo-foro-", is_demo=True)
         threads = ForumPost.objects.filter(
-            profile__user__is_demo=True,
+            profile__user__in=forum_users,
             parent__isnull=True,
             moderation_state=ForumPost.ModerationState.VISIBLE,
         )
         replies = ForumPost.objects.filter(
-            profile__user__is_demo=True,
+            profile__user__in=forum_users,
             parent__isnull=False,
             moderation_state=ForumPost.ModerationState.VISIBLE,
         )
 
-        self.assertEqual(demo_users.count(), 5)
-        self.assertFalse(demo_users.filter(is_active=True).exists())
-        self.assertTrue(all(not user.has_usable_password() for user in demo_users))
+        self.assertEqual(forum_users.count(), 5)
+        self.assertFalse(forum_users.filter(is_active=True).exists())
+        self.assertTrue(all(not user.has_usable_password() for user in forum_users))
         self.assertEqual(threads.count(), 3)
         self.assertEqual(replies.count(), 6)
         self.assertTrue(all(thread.replies.filter(moderation_state=ForumPost.ModerationState.VISIBLE).count() == 2 for thread in threads))
+
+
+class DemoRoleWorkflowTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_student_can_publish_and_dae_admin_can_moderate(self):
+        student = User.objects.get(email="demo.estudiante@example.invalid")
+        admin = User.objects.get(email="demo.dae@example.invalid")
+        self.assertTrue(student.is_active and student.email_verified)
+        self.assertTrue(admin.is_active and admin.email_verified)
+
+        self.client.force_authenticate(user=student)
+        created = self.client.post(
+            "/api/forum/posts/",
+            {
+                "title": "¿Cómo ordenar varias entregas?",
+                "content": "Tengo varias entregas esta semana y busco una forma práctica de organizarme.",
+                "category": "Organización",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        post = ForumPost.objects.get(id=created.data["id"])
+        self.assertEqual(post.moderation_state, ForumPost.ModerationState.PENDING)
+
+        self.client.force_authenticate(user=admin)
+        queue = self.client.get("/api/admin/moderation/")
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(str(post.id), {row["id"] for row in queue.data})
+        decision = self.client.patch(
+            f"/api/admin/moderation/{post.id}/",
+            {"moderation_state": "visible", "reason": "Revisión completada según las normas."},
+            format="json",
+        )
+        self.assertEqual(decision.status_code, 200)
+        post.refresh_from_db()
+        self.assertEqual(post.moderation_state, ForumPost.ModerationState.VISIBLE)
+        self.assertTrue(ModerationEvent.objects.filter(post=post, moderator=admin).exists())
+
+    def test_professional_can_see_agenda_slots_and_confirmed_reservation(self):
+        orientador = User.objects.get(email="demo.orientador@example.invalid")
+        self.assertTrue(orientador.is_active and orientador.email_verified)
+        self.client.force_authenticate(user=orientador)
+
+        reservations = self.client.get("/api/staff/reservations/")
+        slots = self.client.get("/api/slots/staff/")
+        self.assertEqual(reservations.status_code, 200)
+        self.assertEqual(slots.status_code, 200)
+        self.assertTrue(any(item["student_email"] == "demo.estudiante@example.invalid" for item in reservations.data))
+        self.assertEqual(len(slots.data), 2)
+        self.assertTrue(any(slot["service_label"] == "Orientación estudiantil" for slot in slots.data))
